@@ -15,7 +15,7 @@ interface Run { at: string; via: 'server' | 'app'; ok: boolean; topics: number |
 const KIND = Object.fromEntries(KINDS) as Record<RuleKind, string>;
 const short = (u: string) => decodeURIComponent(u.replace('https://forum.quant5.com.ua/index.php?/', '')).replace(/\/$/, '');
 
-export default function RulesAdmin() {
+export default function RulesAdmin({ embedded = false }: { embedded?: boolean }) {
   const { ready, role } = useAuth();
   const [list, setList] = useState<Source[] | null>(null);
   const [url, setUrl] = useState(''); const [kind, setKind] = useState<RuleKind>('rules');
@@ -69,7 +69,7 @@ export default function RulesAdmin() {
   return (
     <div className="cab">
       <section className="card">
-        <div className="row between"><h1 className="ih"><Icon name="book" />Джерела правил</h1>
+        <div className="row between">{embedded ? <h2 className="ih"><Icon name="book" />Джерела правил</h2> : <h1 className="ih"><Icon name="book" />Джерела правил</h1>}
           <button type="button" className="btn acc" disabled={!!busy} onClick={sync}>{busy === 'sync' ? 'Оновлюю…' : 'Оновити зараз'}</button></div>
         <p className="muted">Розділи й теми форуму QuantRP, з яких програма бере правила сервера, закони штату й накази. Розділ береться з
           усіма підрозділами; вимкнена окремо тема всередині розділу пропускається. Оновлюється саме щодня о 03:00 за Києвом,

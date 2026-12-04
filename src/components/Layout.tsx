@@ -37,6 +37,8 @@ export default function Layout() {
     if (navType !== 'POP' && !location.hash) window.scrollTo(0, 0);
   }, [pathname]);
   const section = pathname.split('/')[1] || '';
+  /* адмінка й модерація — своя оболонка на весь екран (бокове меню, верхня панель; Admin.tsx), без шапки, підвалу й нижнього меню сайту */
+  const adminArea = section === 'admin' || section === 'panel';
   /* перехід між розділами: нова сторінка проявляється з легким підйомом (200 мс) — видно, що розділ змінився.
      Через Web Animations, а не key: сторінка не монтується заново, а вміст видно й без анімації. Перший показ — без руху */
   const firstSection = useRef(true);
@@ -70,7 +72,7 @@ export default function Layout() {
     const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(scan); });
     mo.observe(root, { childList: true, subtree: true });
     return () => { io.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); };
-  }, []);
+  }, [adminArea]);   // з адмінки на сайт — main з'являється, спостерігач ставиться заново
   /* модератору — скільки пропозицій від гравців чекає (specs/061); оновлюється при переході між сторінками */
   const [waiting, setWaiting] = useState(0);
   useEffect(() => {
@@ -84,6 +86,12 @@ export default function Layout() {
     document.title = key === '/' ? PAGES.home : (TITLES[pathname] || TITLES[key]) ? `${TITLES[pathname] || TITLES[key]} · Q-Hub` : 'Сторінки немає · Q-Hub';
     document.querySelector('meta[name="description"]')?.setAttribute('content', DESCRIPTIONS[pathname] || DESCRIPTIONS[key] || BASE_DESCRIPTION);
   }, [pathname]);
+  if (adminArea) return (
+    <div className="app app-adm">
+      <Suspense fallback={<div style={{ minHeight: '100dvh' }} aria-busy="true" />}><Outlet /></Suspense>
+      <NickGate />
+    </div>
+  );
   return (
     <div className="app">
       <a className="skip" href="#main">До вмісту сторінки</a>

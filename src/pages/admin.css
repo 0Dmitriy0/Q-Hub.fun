@@ -1,0 +1,266 @@
+/* Адмінка й модерація (2026-12): схема TailAdmin — бокове меню, верхня панель, картки-показники, графік, таблиці —
+   у системі Q-Hub (кольори мапи, Fira Sans, помаранчевий лише для дій, активного розділу й фокусу; рішення власника).
+   Вантажиться разом зі сторінкою адмінки (Admin.tsx), на публічний сайт не впливає. Старі класи розділів (.adm-*) тут
+   лише підтягуються під ту саму сітку — у межах .ax, бо словник і «Мої правки» на сайті теж ними користуються. */
+
+/* ---------- оболонка ---------- */
+.app-adm { min-height: 100dvh; background: var(--bg); }
+.ax {
+  --ax-side: 264px;
+  /* серії графіка: перевірені валідатором (скіл dataviz) на розрізнення й дальтонізм окремо для темної й світлої тем */
+  --s-prices: #338ced; --s-marks: #00a888; --s-guides: #9887ef;
+  flex: 1; width: 100%; display: grid; grid-template-columns: var(--ax-side) minmax(0, 1fr); min-height: 100dvh;
+}
+:root[data-theme="light"] .ax { --s-prices: #257de0; --s-marks: #00b894; --s-guides: #6a4ce2; }
+
+/* бокове меню */
+.ax-side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border-right: 1px solid var(--line); z-index: 30; }
+.ax-side-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 64px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); flex: none; }
+.ax-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--fg); text-decoration: none; }
+.ax-brand .logo { flex: none; }
+.ax-brand .ax-l { display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
+.ax-brand b { font: 800 16px var(--brand-font); font-stretch: 125%; letter-spacing: -.02em; }
+.ax-brand small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ax-close { display: none; }
+.ax-nav { flex: 1; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
+.ax-group-t { margin: 0 0 6px; padding: 0 12px; font: 600 13px var(--sans); color: var(--faint); }
+.ax-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ax-link { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 12px; border-radius: var(--rc); color: var(--muted); font: 500 15px var(--sans); text-decoration: none;
+  transition: background-color var(--t-fast) ease-out, color var(--t-fast) ease-out; }
+.ax-link .ico { flex: none; }
+.ax-link:hover { background: var(--surface2); color: var(--fg); }
+.ax-link.on { background: var(--accent-soft); color: var(--accent-hi); font-weight: 600; }
+/* помаранчева риска зліва — як у попередній адмінці (етап 7, 2026-11-15): видно, де ти, і не кричить */
+.ax-link.on::before { content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.ax-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-n { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border-radius: 11px; background: var(--accent); color: var(--accent-fg); font: 700 12px var(--sans); font-variant-numeric: tabular-nums; }
+.ax-side-f { padding: 12px; border-top: 1px solid var(--line); flex: none; }
+
+/* ПК: меню згорнуте до іконок; назви лишаються для читачів екрана й у підказці */
+@media (min-width: 1024px) {
+  .ax.narrow { --ax-side: 76px; }
+  .ax.narrow .ax-side-h { padding: 0; justify-content: center; }
+  .ax.narrow .ax-l, .ax.narrow .ax-group-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ax.narrow .ax-nav { padding: 16px 12px; gap: 10px; }
+  .ax.narrow .ax-group + .ax-group { padding-top: 10px; border-top: 1px solid var(--line); }
+  .ax.narrow .ax-link { justify-content: center; padding: 10px; }
+  .ax.narrow .ax-n { position: absolute; top: 6px; right: 8px; min-width: 0; width: 9px; height: 9px; padding: 0; font-size: 0; box-shadow: 0 0 0 2px var(--surface); }
+}
+
+/* права частина: верхня панель і вміст */
+.ax-body { min-width: 0; display: flex; flex-direction: column; }
+.ax-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ax-ib { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 1px solid var(--line2); border-radius: var(--rc); background: transparent; color: var(--muted); cursor: pointer;
+  transition: background-color var(--t-fast) ease-out, color var(--t-fast) ease-out; }
+.ax-ib:hover { background: var(--surface2); color: var(--fg); }
+.ax-menu-m, .ax-brand-m { display: none; }
+.ax-find { display: flex; align-items: center; gap: 10px; width: min(440px, 100%); height: 40px; padding: 0 6px 0 12px; border: 1px solid var(--line2); border-radius: var(--rc); background: var(--bg); color: var(--faint); font: 400 15px var(--sans); text-align: left; cursor: text;
+  transition: border-color var(--t-fast) ease-out; }
+.ax-find:hover { border-color: var(--muted); }
+.ax-find .ico { flex: none; }
+.ax-find-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax kbd { font: 600 12px/1 var(--sans); color: var(--muted); padding: 4px 6px; border: 1px solid var(--line2); border-radius: var(--rs); background: var(--surface2); white-space: nowrap; }
+.ax-top-r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* тема й сповіщення сайту — квадратні кнопки панелі */
+.ax-top-r .btn.theme, .ax-top-r .bell-btn { width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; }
+.ax-top-r .theme-txt { display: none; }
+
+/* меню профілю */
+.ax-me { position: relative; }
+.ax-me-btn { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 4px; border: 0; border-radius: var(--rc); background: transparent; color: var(--fg); font: 600 15px var(--sans); cursor: pointer; }
+.ax-me-btn:hover, .ax-me-btn[aria-expanded="true"] { background: var(--surface2); }
+.ax-me-btn img, .ax-ava { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
+.ax-ava { display: inline-grid; place-items: center; background: var(--surface2); color: var(--accent-hi); font: 700 14px var(--sans); }
+.ax-me-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-me-btn > .ico { color: var(--muted); transition: transform var(--t-fast) var(--ease-out); }
+.ax-me-btn[aria-expanded="true"] > .ico { transform: rotate(180deg); }
+.ax-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 264px; padding: 8px; background: var(--surface); border: 1px solid var(--line2); border-radius: var(--r); box-shadow: var(--pop); animation: q-rise var(--t-fast) var(--ease-out); }
+.ax-pop-h { margin: 0 0 6px; padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--line); }
+.ax-pop-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ax-pop-h small { font-size: 13px; }
+.ax-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ax-pop a, .ax-pop button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: var(--rc); background: transparent; color: var(--fg); font: 500 15px var(--sans); text-decoration: none; text-align: left; cursor: pointer; }
+.ax-pop a:hover, .ax-pop button:hover { background: var(--surface2); }
+.ax-pop .ico { color: var(--muted); flex: none; }
+
+/* вміст: шлях, назва, дії розділу */
+.ax-main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 20px; }
+.ax-page { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.ax-page-t { min-width: 0; }
+.ax-page h1 { margin: 0; font: 700 34px/1.1 var(--disp); }
+.ax-page-t > p { margin: 6px 0 0; font-size: 15px; }
+.ax-page-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.ax-crumbs ol { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--muted); }
+.ax-crumbs li + li::before { content: '/'; margin-right: 6px; color: var(--faint); }
+.ax-crumbs a { color: var(--muted); text-decoration: none; }
+.ax-crumbs a:hover { color: var(--fg); text-decoration: underline; }
+.ax-crumbs [aria-current] { color: var(--fg); }
+.ax-view { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* ---------- картки (нові й наявні розділи) ---------- */
+.ax-card, .ax .adm-sec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--lift); }
+.ax-card { padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ax .adm-sec { padding: 20px; gap: 16px; }
+.ax-card-h, .ax .adm-sec-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ax-card-h h2, .ax .adm-sec-h h2 { margin: 0; font: 600 18px/1.3 var(--sans); }
+.ax-card-h p, .ax .adm-sec-h p { margin: 4px 0 0; font-size: 14px; }
+.ax .adm-empty { padding: 4px 0; }
+
+/* ---------- огляд ---------- */
+.ax-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+.ax-kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.ax-span-8 { grid-column: span 8; }
+.ax-span-4 { grid-column: span 4; }
+.ax-kpi { gap: 10px; color: var(--fg); text-decoration: none; transition: border-color var(--t-fast) ease-out; }
+a.ax-kpi:hover { border-color: var(--line2); }
+.ax-kpi-l { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.ax-kpi-l .ico { flex: none; }
+.ax-kpi-v { font: 700 38px/1 var(--disp); font-variant-numeric: tabular-nums; }
+.ax-kpi-f { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 22px; }
+.ax-kpi-f small { font-size: 13px; }
+.ax-delta { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px 2px 6px; border-radius: var(--rs); background: var(--surface2); color: var(--muted); font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }
+.ax-delta.up { background: var(--good-soft); color: var(--good); }
+.ax-delta.down { background: var(--bad-soft); color: var(--bad); }
+.ax-seg button { min-height: 34px; padding: 6px 12px; }
+
+/* графік дій */
+.ax-chart-w { display: flex; flex-direction: column; gap: 14px; }
+.ax-legend { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ax-legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
+.ax-legend li { display: flex; align-items: center; gap: 8px; }
+.ax-legend b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.ax-key { display: inline-block; width: 12px; height: 4px; border-radius: 2px; background: var(--k); flex: none; }
+.s-prices { --k: var(--s-prices); }
+.s-marks { --k: var(--s-marks); }
+.s-guides { --k: var(--s-guides); }
+.ax-chart { position: relative; height: 240px; margin: 8px 0 26px 34px; }
+.ax-grid span { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.ax-grid em { position: absolute; right: calc(100% + 8px); top: 0; transform: translateY(-50%); font: 500 12px var(--sans); font-style: normal; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ax-bars { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; }
+.ax-bars li { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; outline: none; }
+.ax-stack { display: flex; flex-direction: column-reverse; gap: 2px; width: min(24px, 72%); height: var(--h); border-radius: 4px 4px 0 0; overflow: hidden; transition: opacity var(--t-fast) ease-out; }
+.ax-stack i { display: block; min-height: 2px; flex-basis: 0; background: var(--k); }
+.ax-bars:hover li:not(:hover) .ax-stack { opacity: .45; }
+.ax-x { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--faint); }
+.ax-bars li.l .ax-x { left: 0; transform: none; }
+.ax-bars li.r .ax-x { left: auto; right: 0; transform: none; }
+.ax-tip { position: absolute; left: 50%; bottom: calc(var(--h) + 10px); transform: translateX(-50%); z-index: 5; display: none; flex-direction: column; gap: 4px; min-width: 164px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--line2); border-radius: var(--rc); box-shadow: var(--pop); font-size: 13px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.ax-bars li.l .ax-tip { left: 0; transform: none; }
+.ax-bars li.r .ax-tip { left: auto; right: 0; transform: none; }
+.ax-bars li:hover .ax-tip, .ax-bars li:focus .ax-tip { display: flex; }
+.ax-tip-h { display: block; margin-bottom: 2px; color: var(--fg); font-weight: 600; }
+.ax-tip-h::first-letter { text-transform: uppercase; }
+.ax-tip > span { display: flex; align-items: center; gap: 8px; }
+.ax-tip > span b { min-width: 2.5ch; color: var(--fg); font-variant-numeric: tabular-nums; }
+.ax-tip-t { margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+
+/* таблиці */
+.ax-tscroll { overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+.ax-table, .ax .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ax-table th, .ax-table td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ax-table thead th, .ax .adm-table th { padding-top: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.ax-table tbody tr:last-child > * { border-bottom: 0; }
+.ax-table tbody tr:hover, .ax .adm-table tbody tr:hover { background: color-mix(in srgb, var(--surface2) 55%, transparent); }
+.ax-table tbody th { font-weight: 500; color: var(--fg); }
+.ax-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ax-table td:first-child, .ax-table th:first-child { padding-left: 0; }
+.ax-table td:last-child, .ax-table th:last-child { padding-right: 0; }
+.ax .adm-table th, .ax .adm-table td { padding: 12px 10px; }
+.ax-who { display: inline-flex; align-items: center; gap: 10px; }
+.ax-who img, .ax-who .ax-ava { width: 28px; height: 28px; font-size: 12px; }
+.ax-cat { display: inline-flex; align-items: center; gap: 8px; }
+.ax-badge { display: inline-block; padding: 2px 8px; border-radius: var(--rs); background: var(--surface2); color: var(--muted); font: 600 13px var(--sans); }
+.ax-badge.good { background: var(--good-soft); color: var(--good); }
+.ax-badge.warn { background: var(--warn-soft); color: var(--warn); }
+.ax-badge.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* що чекає рішення */
+.ax-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ax-todo li + li { border-top: 1px solid var(--line); }
+.ax-todo a { display: flex; align-items: center; gap: 12px; padding: 12px 8px; margin: 0 -8px; border-radius: var(--rc); color: var(--fg); text-decoration: none; transition: background-color var(--t-fast) ease-out; }
+.ax-todo a:hover { background: var(--surface2); }
+.ax-todo-n { min-width: 40px; padding: 4px 8px; border-radius: var(--rs); background: var(--accent-soft); color: var(--accent-hi); font: 700 15px var(--sans); font-variant-numeric: tabular-nums; text-align: center; }
+.ax-todo li.bad .ax-todo-n { background: var(--bad-soft); color: var(--bad); }
+.ax-todo span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.ax-todo small { font-size: 13px; overflow-wrap: anywhere; }
+.ax-todo .ico, .ax-sys a .ico { color: var(--faint); transform: rotate(-90deg); flex: none; }
+
+/* стан систем */
+.ax-sys { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ax-sys li { display: grid; grid-template-columns: 10px minmax(0, 1fr) 32px; align-items: start; gap: 12px; padding: 12px 0; }
+.ax-sys li + li { border-top: 1px solid var(--line); }
+.ax-sys li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 15px; }
+.ax-sys small { font-size: 13px; }
+.ax-sys a { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--rc); }
+.ax-sys a:hover { background: var(--surface2); }
+.ax-sys a:hover .ico { color: var(--fg); }
+.ax-dot { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--faint); }
+.ax-dot.good { background: var(--good); }
+.ax-dot.warn { background: var(--warn); }
+.ax-dot.bad { background: var(--bad); }
+.ax-adopt { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.ax-meter { display: block; height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; }
+.ax-meter i { display: block; height: 100%; border-radius: 4px; background: var(--good); }
+
+/* ---------- «Перейти…» (Ctrl+K) ---------- */
+.ax-jump { width: min(600px, calc(100vw - 24px)); max-height: min(70vh, 560px); margin: 12vh auto auto; padding: 0; border: 1px solid var(--line2); border-radius: var(--r); background: var(--surface); color: var(--fg); box-shadow: var(--pop); overflow: hidden; }
+.ax-jump[open] { animation: q-dlg var(--t) var(--ease-out); }
+.ax-jump::backdrop { background: rgba(0, 0, 0, .55); }
+.ax-jump-in { display: flex; flex-direction: column; max-height: inherit; }
+.ax-jump-q { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--muted); flex: none; }
+.ax-jump-q:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+.ax-jump-q input { flex: 1; min-width: 0; height: 56px; border: 0; background: transparent; color: var(--fg); font: 400 17px var(--sans); outline: none; }
+.ax-jump ul { list-style: none; margin: 0; padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.ax-jump li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: var(--rc); font-size: 15px; cursor: pointer; }
+.ax-jump li .ico { color: var(--muted); flex: none; }
+.ax-jump li small { margin-left: auto; padding-left: 12px; font-size: 13px; color: var(--faint); white-space: nowrap; }
+.ax-jump li.on { background: var(--accent-soft); }
+.ax-jump li.on .ico { color: var(--accent-hi); }
+.ax-jump-none { margin: 0; padding: 20px; text-align: center; color: var(--muted); }
+.ax-jump-keys { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--faint); flex: none; }
+.ax-jump-keys span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---------- ширини ---------- */
+@media (max-width: 1279px) {
+  .ax-span-8, .ax-span-4 { grid-column: 1 / -1; }
+  .ax-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* телефон і планшет: меню — шухляда зліва під кнопкою, усе інше на всю ширину */
+@media (max-width: 1023px) {
+  .ax { grid-template-columns: minmax(0, 1fr); }
+  .ax-side { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100dvh; z-index: 70; box-shadow: var(--pop); transform: translateX(-100%); visibility: hidden;
+    transition: transform var(--t) var(--ease-in), visibility 0s linear var(--t); }
+  .ax-side.open { transform: none; visibility: visible; transition: transform var(--t-in) var(--ease-out); }
+  .ax-close { display: inline-grid; border-color: transparent; }
+  .ax-scrim { position: fixed; inset: 0; z-index: 65; border: 0; padding: 0; background: rgba(0, 0, 0, .5); cursor: pointer; animation: q-fade var(--t) var(--ease-out); }
+  .ax-menu-m { display: inline-grid; }
+  .ax-menu-d { display: none; }
+  .ax-brand-m { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg); text-decoration: none; font: 700 19px/1 var(--disp); }
+  .ax-brand-m b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ax-top { height: 60px; padding: 0 12px; gap: 8px; }
+  .ax-find { width: 40px; padding: 0; justify-content: center; margin-left: auto; flex: none; cursor: pointer; }
+  .ax-find-t, .ax-find kbd { display: none; }
+  .ax-top-r { margin-left: 0; gap: 6px; }
+  .ax-me-btn { padding: 0 4px; }
+  .ax-me-name, .ax-me-btn > .ico { display: none; }
+  .ax-main { padding: 16px 16px 48px; gap: 16px; }
+  .ax-view, .ax-dash, .ax-kpis { gap: 12px; }
+  .ax-page h1 { font-size: 30px; }
+}
+@media (max-width: 640px) {
+  .ax-card, .ax .adm-sec { padding: 16px; }
+  .ax-tscroll { margin: 0 -16px; padding: 0 16px; }
+  .ax-kpi-v { font-size: 32px; }
+  .ax-chart { height: 200px; }
+  .ax-jump { margin-top: 8px; max-height: calc(100dvh - 16px); }
+  .ax-jump-keys { display: none; }
+}
+@media (max-width: 380px) { .ax-brand-m b { display: none; } }
+
+/* зменшений рух: без зсувів шухляди, спливаючих і графіка — лише миттєва зміна */
+@media (prefers-reduced-motion: reduce) {
+  .ax-side, .ax-side.open { transition: none; }
+  .ax-pop, .ax-jump[open], .ax-scrim { animation: none; }
+  .ax-stack { transition: none; }
+}

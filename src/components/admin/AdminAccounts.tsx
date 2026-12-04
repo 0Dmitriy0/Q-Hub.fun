@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { ROLES, ROLE_NAMES, adminError, day, when } from '../../lib/admin';
@@ -14,7 +15,8 @@ const PAGE = 50;
 type Team = Record<string, { title: string; sort: number }>;
 
 export default function AdminAccounts() {
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');   // «Знайти гравця» з «Перейти…» (Ctrl+K)
   const [rows, setRows] = useState<Account[] | null>(null);
   const [total, setTotal] = useState(0);
   const [err, setErr] = useState('');
