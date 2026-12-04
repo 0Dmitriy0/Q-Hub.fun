@@ -1,0 +1,10 @@
+adm dark m /admin?tab=calendar -> 200; висота 1682px; знімків 2
+adm dark m /admin?tab=calendar#click:.ax-bar -> 200; висота 1682px; знімків 2
+adm dark m /admin?tab=player&id=00000000-0000-4000-8000-000000000101 -> 200; висота 2211px; знімків 2
+adm dark m /admin?tab=accounts -> 200; висота 2452px; знімків 3
+adm dark m /admin?tab=prices -> 200; висота 2286px; знімків 2
+adm dark d /admin?tab=calendar -> 200; висота 1546px; знімків 2
+adm dark d /admin?tab=calendar#click:.ax-bar -> 200; висота 1546px; знімків 2
+adm dark d /admin?tab=player&id=00000000-0000-4000-8000-000000000101 -> 200; висота 1232px; знімків 2
+adm dark d /admin?tab=accounts -> 200; висота 2326px; знімків 3
+adm dark d /admin?tab=prices -> 200; висота 2167px; знімків 3
