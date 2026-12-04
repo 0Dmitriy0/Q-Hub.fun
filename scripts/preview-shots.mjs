@@ -66,7 +66,7 @@ const NICKS = ['D_VYRX', 'Roksa_Core', 'Lera_Sun', 'Max_Brovko', 'Taras_Hutsul',
 function ADMIN_FIXTURES(url, m) {
   const path = url.replace(/^.*\/rest\/v1\//, '');
   if (m === 'POST' && path.startsWith('rpc/admin_queue_counts')) return json({ unknown: 2, limits: 1, pending: 3, drafts: 4 });
-  if (m === 'POST' && path.startsWith('rpc/admin_app_stats')) return json({ online_3m: 14, online_24h: 96, versions: [{ version: '0.6.3', n: 38 }, { version: '0.6.2', n: 9 }, { version: null, n: 2 }] });
+  if (m === 'POST' && path.startsWith('rpc/admin_app_stats')) return json({ online_3m: 14, online_24h: 96, versions: [{ version: '0.6.3', n: 38 }, { version: '0.6.2', n: 9 }, { version: null, n: 2 }], ai: { requests: 128, users: 17, capped: 1, limit: 30 }, downloads: { n: 2140, since: '2026-10-01T00:00:00Z' } });
   if (m === 'HEAD' && path.startsWith('wiki_proposals')) return count(5);
   if (m === 'HEAD' && path.startsWith('news_drafts')) return count(2);
   if (m === 'HEAD' && path.startsWith('profiles')) return count(/created_at=lt\./.test(url) ? 4 : /created_at=gte\./.test(url) ? 7 : 1243);

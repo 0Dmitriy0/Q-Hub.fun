@@ -4,6 +4,7 @@ import Icon from '../Icon';
 import ThemeToggle from '../ThemeToggle';
 import NotificationBell from '../NotificationBell';
 import { useAuth } from '../../lib/auth';
+import { AdminPage } from './adminPage';
 
 /* Оболонка адмінки й модерації (2026-12, схема TailAdmin у стилі Q-Hub — рішення власника): бокове меню з групами
    (на ПК згортається до іконок, на телефоні — висувна шухляда), верхня панель з «Перейти…» (Ctrl+K або /), темою,
@@ -135,7 +136,7 @@ export default function AdminShell({ base, area, groups, tab, badge, hint, actio
             </div>
             {actions && <div className="ax-page-act">{actions}</div>}
           </div>
-          {children}
+          <AdminPage.Provider value={item?.label ?? 'Огляд'}>{children}</AdminPage.Provider>
         </main>
       </div>
       <Jump open={jump} onClose={() => setJump(false)} entries={entries} base={base} canFind={role === 'admin'} />
