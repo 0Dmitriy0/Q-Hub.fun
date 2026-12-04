@@ -9,7 +9,7 @@ import AdminSection from './AdminSection';
 type Stats = {
   online_3m: number; online_24h: number;
   versions: { version: string | null; n: number }[];
-  ai: { requests: number; users: number; capped: number; limit: number };
+  ai?: { requests: number; users: number; capped: number; limit: number } | null;   // немає — старіша функція в базі
   downloads: { n: number; since: string } | null;
 };
 
@@ -34,7 +34,7 @@ export default function AdminAppState() {
         <div className="adm-grid">
           <Tile label="Зараз у програмі" value={fmt(s.online_3m)} sub="за останні 3 хвилини" />
           <Tile label="За добу" value={fmt(s.online_24h)} sub="запускали програму" />
-          <Tile label="ШІ-помічник сьогодні" value={fmt(s.ai.requests)} sub={`${fmt(s.ai.users)} гравців · ${fmt(s.ai.capped)} вичерпали ліміт ${s.ai.limit}`} />
+          <Tile label="ШІ-помічник сьогодні" value={s.ai ? fmt(s.ai.requests) : '—'} sub={s.ai ? `${fmt(s.ai.users)} гравців · ${fmt(s.ai.capped)} вичерпали ліміт ${s.ai.limit}` : 'база ще не рахує'} />
           <Tile label="Завантажень програми" value={fmt(s.downloads?.n ?? 0)} sub={s.downloads ? `з ${day(s.downloads.since)}` : 'лічильника ще немає'} />
         </div>
         <h3 className="adm-h3">Версії за 7 днів</h3>

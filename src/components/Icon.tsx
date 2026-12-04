@@ -41,7 +41,14 @@ const P: Record<string, string> = {
   ext: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
-  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z'
+  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
+  /* адмінка (2026-12): меню на телефоні, згорнути бокове меню, вийти, зміна за тиждень */
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  side: 'M4 4h16v16H4zM10 4v16',
+  logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'
 };
 
 export type IconName = keyof typeof P;

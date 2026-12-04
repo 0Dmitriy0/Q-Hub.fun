@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import NotFound from './NotFound';
+import RulesAdmin from './RulesAdmin';
+import AdminShell, { type AdminNavGroup } from '../components/admin/AdminShell';
 import AdminOverview, { type AdminCounts } from '../components/admin/AdminOverview';
 import AdminQueues from '../components/admin/AdminQueues';
 import AdminAccounts from '../components/admin/AdminAccounts';
@@ -16,44 +18,69 @@ import AdminWiki from '../components/admin/AdminWiki';
 import AdminStats from '../components/admin/AdminStats';
 import AdminNotifications from '../components/admin/AdminNotifications';
 import AdminGlossary from '../components/admin/AdminGlossary';
+import AdminCalendar from '../components/admin/AdminCalendar';
+import AdminPrices from '../components/admin/AdminPrices';
+import AdminPlayer from '../components/admin/AdminPlayer';
 import PanelHome from '../components/panel/PanelHome';
 import ReviewQueue from '../components/panel/ReviewQueue';
 import MyDecisions from '../components/panel/MyDecisions';
 import { Bans, Hidden } from '../components/panel/HiddenAndBans';
-import Icon from '../components/Icon';
+import './admin.css';
 
-/* Робоче місце команди — одна сторінка з бічним меню й оглядом (редизайн 2026-11-15, рішення власника):
-   - /admin — «Адмінка» (лише admin): усе, зокрема розбір довідника вкладками тут же, без переходу в /panel;
-   - /panel — «Модерація» (модератор) чи «Мої інструменти» (редактор): та сама сторінка, лише їхні розділи.
+/* Робоче місце команди (редизайн 2026-11-15; оболонка за схемою TailAdmin у стилі Q-Hub — 2026-12, рішення власника):
+   - /admin — «Адмінка» (лише admin): усе, зокрема розбір довідника й джерела правил, в одній оболонці;
+   - /panel — «Модерація» (модератор) чи «Мої інструменти» (редактор): та сама оболонка, лише їхні розділи.
    Вкладка — у ?tab=, тож посилання й «Назад» працюють. Це лише показ: кожне читання й дію перевіряє база (конституція II) */
-type Tab = 'overview' | 'review' | 'decisions' | 'hidden' | 'glossary' | 'queues' | 'news' | 'accounts' | 'stats' | 'notices' | 'app' | 'shots' | 'discord' | 'links';
-type Group = { title: string; items: [Tab, string, string][] };
-/* глосарій RP-термінів (specs/093) — у модерації: правлять admin і moderator (конституція 1.4.0) */
-const MODERATION: Group = { title: 'Модерація', items: [['review', 'Розбір пропозицій', 'tag'], ['decisions', 'Мої рішення', 'check'], ['hidden', 'Прибрані й заборони', 'eyeoff'], ['glossary', 'Глосарій', 'book']] };
-const ADMIN_GROUPS: Group[] = [
-  { title: '', items: [['overview', 'Огляд', 'home']] },
+type Tab = 'overview' | 'review' | 'decisions' | 'hidden' | 'glossary' | 'queues' | 'news' | 'calendar' | 'prices' | 'accounts' | 'player' | 'stats' | 'notices' | 'app' | 'shots' | 'discord' | 'links' | 'rules';
+/* глосарій RP-термінів (specs/093) — у модерації: правлять admin і moderator (конституція 1.4.0). words — інші слова для «Перейти…» */
+const MODERATION: AdminNavGroup = { title: 'Модерація', items: [
+  { key: 'review', label: 'Розбір пропозицій', icon: 'tag', words: 'довідник пропозиції роботи транспорт' },
+  { key: 'decisions', label: 'Мої рішення', icon: 'check' },
+  { key: 'hidden', label: 'Прибрані й заборони', icon: 'eyeoff', words: 'бан заборона' },
+  { key: 'glossary', label: 'Глосарій', icon: 'book', words: 'терміни словник' },
+] };
+const OVERVIEW: AdminNavGroup = { title: '', items: [{ key: 'overview', label: 'Огляд', icon: 'home', words: 'головна дашборд' }] };
+/* календар івентів (2026-12) — і в модерації: івенти й промокоди правлять admin, редактори й модератори */
+const CALENDAR = { key: 'calendar', label: 'Календар івентів', icon: 'cal', words: 'івенти промокоди батл пас розклад' };
+const ADMIN_GROUPS: AdminNavGroup[] = [
+  OVERVIEW,
   MODERATION,
-  { title: 'Щодня', items: [['queues', 'Черги програми', 'layers'], ['news', 'Новини', 'edit']] },
-  { title: 'Люди', items: [['accounts', 'Гравці й ролі', 'user'], ['stats', 'Статистика активності', 'chart'], ['notices', 'Сповіщення гравцям', 'bell']] },
-  { title: 'Система', items: [['app', 'Програма', 'download'], ['shots', 'Навчальні знімки', 'camera'], ['discord', 'Discord-бот', 'bolt'], ['links', 'Налаштування', 'gear']] },
+  { title: 'Щодня', items: [
+    { key: 'queues', label: 'Черги програми', icon: 'layers', words: 'невідомі товари ліміти ціни підтвердження' },
+    { key: 'news', label: 'Новини', icon: 'edit', words: 'discord чернетки' },
+    CALENDAR,
+    { key: 'prices', label: 'Ціни скупників', icon: 'buyer', words: 'скупник товари застарілі таблиця' },
+  ] },
+  { title: 'Люди', items: [
+    { key: 'accounts', label: 'Гравці й ролі', icon: 'user', words: 'акаунти модератори редактори' },
+    { key: 'stats', label: 'Статистика активності', icon: 'chart', words: 'топ конкурс рейтинг' },
+    { key: 'notices', label: 'Сповіщення гравцям', icon: 'bell' },
+  ] },
+  { title: 'Система', items: [
+    { key: 'app', label: 'Програма', icon: 'download', words: 'версії онлайн' },
+    { key: 'rules', label: 'Правила сервера', icon: 'book', words: 'форум закони джерела' },
+    { key: 'shots', label: 'Навчальні знімки', icon: 'camera', words: 'скриншоти розпізнавання' },
+    { key: 'discord', label: 'Discord-бот', icon: 'bolt', words: 'бот канали' },
+    { key: 'links', label: 'Налаштування', icon: 'gear', words: 'посилання промокод' },
+  ] },
 ];
 /* старі адреси: ?tab=wiki (колишній «Довідник») і /panel/rozbir… ведуть у відповідні вкладки */
-const ALIAS: Record<string, Tab> = { wiki: 'review', rozbir: 'review', rishennia: 'decisions', prybrani: 'hidden' };
+const ALIAS: Record<string, Tab> = { wiki: 'review', rozbir: 'review', rishennia: 'decisions', prybrani: 'hidden', pravyla: 'rules' };
 
 export default function Admin({ mode = 'admin' }: { mode?: 'admin' | 'team' }) {
   const { ready, role } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const isAdmin = role === 'admin';
   const canReview = role === 'admin' || role === 'moderator';
-  const groups: Group[] = mode === 'admin' ? ADMIN_GROUPS : [{ title: '', items: [['overview', 'Огляд', 'home']] }, ...(canReview ? [MODERATION] : [])];
-  const all = groups.flatMap(g => g.items);
+  const groups: AdminNavGroup[] = mode === 'admin' ? ADMIN_GROUPS : [OVERVIEW, ...(canReview ? [MODERATION] : []), { title: 'Інструменти', items: [CALENDAR] }];
   const raw = params.get('tab') || '';
   const want = (ALIAS[raw] || raw) as Tab;
-  const tab = (all.find(([k]) => k === want)?.[0] || 'overview') as Tab;
-  /* зміна вкладки — без фільтрів розбору (f, id) з попередньої */
-  const open = (k: Tab) => setParams(k === 'overview' ? {} : { tab: k });
+  /* профіль гравця — без пункту в меню, з таблиці «Гравці й ролі» (?tab=player&id=…) */
+  const playerId = params.get('id') || '';
+  const tab = (mode === 'admin' && want === 'player' && playerId ? 'player' : groups.flatMap(g => g.items).find(i => i.key === want)?.key || 'overview') as Tab;
 
   const [counts, setCounts] = useState<AdminCounts | null>(null);
+  const [tick, setTick] = useState(0);   // «Оновити» на огляді — і лічильники, і графіки
   const [wikiWaiting, setWikiWaiting] = useState<number | null>(null);
   const loadCounts = () => {
     if (!supabase) return;
@@ -78,68 +105,39 @@ export default function Admin({ mode = 'admin' }: { mode?: 'admin' | 'team' }) {
   if (mode === 'admin' && !isAdmin && (role === 'moderator' || role === 'editor')) return <Navigate to={'/panel' + (want ? '?tab=' + want : '')} replace />;
   if (mode === 'admin' ? !isAdmin : !(canReview || role === 'editor')) return <NotFound />;
 
-  const badge = (k: Tab) => k === 'review' ? wikiWaiting ?? 0
+  const badge = (k: string) => k === 'review' ? wikiWaiting ?? 0
     : !counts ? 0 : k === 'queues' ? counts.unknown + counts.limits + counts.pending + counts.drafts : k === 'news' ? counts.news : 0;
-  const label = all.find(([k]) => k === tab)?.[1] ?? '';
-  const title = mode === 'admin' ? 'Адмінка' : canReview ? 'Модерація' : 'Мої інструменти';
-  const lead = mode === 'admin' ? 'Усе керування сайтом, довідником і програмою. «Огляд» показує, що чекає на тебе зараз.'
-    : canReview ? 'Розбір пропозицій від гравців і твої інструменти. «Огляд» показує, що чекає зараз.' : 'Твої інструменти на сайті в одному місці.';
+  const area = mode === 'admin' ? 'Адмінка' : canReview ? 'Модерація' : 'Мої інструменти';
+  const hint = tab !== 'overview' ? undefined
+    : mode === 'admin' ? 'Що чекає на тебе зараз і як живе сайт за останні тижні.'
+      : canReview ? 'Розбір пропозицій від гравців і твої інструменти.' : 'Твої інструменти на сайті в одному місці.';
 
   const views: Record<Tab, ReactNode> = {
-    overview: mode === 'admin'
-      ? <><AdminOverview counts={counts} onOpen={k => open(k === 'wiki' ? 'review' : (k as Tab))} onReload={loadCounts} /><PanelHome canReview={false} /></>
-      : <PanelHome canReview={canReview} />,
+    overview: mode === 'admin' ? <><AdminOverview counts={counts} tick={tick} /><PanelHome canReview={false} /></> : <PanelHome canReview={canReview} />,
     review: <ReviewQueue inUrl onBanned={loadCounts} />,
     decisions: <MyDecisions />,
     hidden: <><Hidden /><Bans /></>,
     glossary: <AdminGlossary />,
     queues: <AdminQueues onChange={loadCounts} />,
     news: <AdminNews />,
+    calendar: <AdminCalendar />,
+    prices: <AdminPrices />,
     accounts: <><AdminAccounts /><WikiAuthors /></>,
+    player: <AdminPlayer key={playerId} id={playerId} />,
     stats: <AdminStats />,
     notices: <AdminNotifications />,
     app: <AdminAppState />,
+    rules: <RulesAdmin embedded />,
     shots: <AdminShots />,
     discord: <AdminDiscordBot />,
     links: <><AdminLinks /><AdminWiki /></>,
   };
 
   return (
-    <div className="adm">
-      <header className="adm-head">
-        <div>
-          <h1>{title}</h1>
-          <p className="muted">{lead}</p>
-        </div>
-        {mode === 'admin' && <Link to="/panel" className="btn ghost sm" title="Ця ж сторінка такою, якою її бачать модератори">Як бачать модератори</Link>}
-        {mode === 'team' && isAdmin && <Link to="/admin" className="btn ghost sm">До адмінки</Link>}
-      </header>
-      <div className="adm-shell">
-        <nav className="adm-side" aria-label={'Розділи: ' + title}>
-          {groups.map(g => (
-            <div key={g.title || 'top'} className="adm-group">
-              {g.title && <h2 className="adm-group-t">{g.title}</h2>}
-              <ul>
-                {g.items.map(([k, l, ico]) => (
-                  <li key={k}>
-                    <button type="button" className={'adm-link' + (tab === k ? ' on' : '')} aria-current={tab === k ? 'page' : undefined} onClick={() => open(k)}>
-                      <Icon name={ico} size={17} /><span>{l}</span>{badge(k) > 0 && <span className="nav-count">{badge(k)}</span>}
-                    </button>
-                  </li>))}
-              </ul>
-            </div>))}
-        </nav>
-        {/* на телефоні меню — випадний список */}
-        <label className="adm-pick">
-          <span className="sr">Розділ</span>
-          <select value={tab} onChange={e => open(e.target.value as Tab)}>
-            {groups.map(g => g.title
-              ? <optgroup key={g.title} label={g.title}>{g.items.map(([k, l]) => <option key={k} value={k}>{l}{badge(k) ? ` (${badge(k)})` : ''}</option>)}</optgroup>
-              : g.items.map(([k, l]) => <option key={k} value={k}>{l}</option>))}
-          </select>
-        </label>
-        <div className="adm-main" aria-label={label}>{views[tab]}</div>
-      </div>
-    </div>
+    <AdminShell base={mode === 'admin' ? '/admin' : '/panel'} area={area} groups={groups} tab={tab} badge={badge} hint={hint}
+      sub={tab === 'player' ? { label: 'Профіль гравця', of: 'accounts' } : undefined}
+      actions={tab === 'overview' && mode === 'admin' ? <button type="button" className="btn ghost sm" onClick={() => { loadCounts(); setTick(t => t + 1); }}>Оновити</button> : undefined}>
+      <div className="ax-view">{views[tab]}</div>
+    </AdminShell>
   );
 }

@@ -1,78 +1,106 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
-import { ROLES, ROLE_NAMES, adminError, day, when } from '../../lib/admin';
+import { ROLES, ROLE_NAMES, adminError, day } from '../../lib/admin';
 import AdminSection from './AdminSection';
+import DataTable, { type Col } from './DataTable';
 
-/* Гравці й ролі (specs/039 US2): одразу всі акаунти сайту, новіші першими, порціями по 50 (0047 admin_accounts);
-   рядок пошуку фільтрує за ніком чи Discord. Персонажі — лише ім'я й статік. Свою роль admin і роль останнього admin
-   база зняти не дасть (0046 admin_set_role) */
-type Account = { id: string; nick: string | null; name: string; avatar_url: string | null; role: string; created_at: string;
+/* Гравці й ролі (specs/039 US2; таблиця з фільтрами — 2026-12, за TailAdmin, вибір власника): усі акаунти сайту
+   вантажаться порціями по 100 (0047 admin_accounts, більше функція не дає) і далі шукаються, фільтруються й сортуються
+   на місці. Рядок відкриває профіль гравця (AdminPlayer): там роль, команда на головній, внески й сповіщення.
+   Персонажі — лише ім'я й статік. Свою роль admin і роль останнього admin база зняти не дасть (0046 admin_set_role) */
+export type Account = { id: string; nick: string | null; name: string; avatar_url: string | null; role: string; created_at: string;
   last_seen: string | null; version: string | null; characters: { name: string; static_id: number | null }[]; total?: number };
-const PAGE = 50;
+const PAGE = 100, MAX_PAGES = 50;
+const DAY = 864e5;
+const RANK: Record<string, number> = { admin: 3, moderator: 2, editor: 1, user: 0 };
 /* команда на головній (0064): хто в ній, підпис і порядок; null — таблиці ще немає (міграцію не застосовано) */
-type Team = Record<string, { title: string; sort: number }>;
+export type Team = Record<string, { title: string; sort: number }>;
+export const roleTone = (r: string) => (r === 'admin' ? 'warn' : r === 'user' ? '' : 'good');
+export const ago = (s: string | null) => {
+  if (!s) return '';
+  const m = Math.floor((Date.now() - new Date(s).getTime()) / 60_000);
+  return m < 1 ? 'щойно' : m < 60 ? `${m} хв тому` : m < 1440 ? `${Math.floor(m / 60)} год тому` : m < 60 * 24 * 30 ? `${Math.floor(m / 1440)} дн тому` : day(s);
+};
 
 export default function AdminAccounts() {
-  const [q, setQ] = useState('');
+  const { session } = useAuth();
+  const [params] = useSearchParams();
   const [rows, setRows] = useState<Account[] | null>(null);
-  const [total, setTotal] = useState(0);
+  const [partial, setPartial] = useState(false);
   const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
-  const [team, setTeam] = useState<Team | null>(null);
+  const [role, setRole] = useState('all');
+  const [inApp, setInApp] = useState(false);
   useEffect(() => {
-    supabase!.from('team_members').select('user_id,title,sort').then(({ data, error }) =>
-      setTeam(error ? null : Object.fromEntries((data || []).map(r => [r.user_id as string, { title: r.title as string, sort: r.sort as number }]))));
+    let live = true;
+    (async () => {
+      setErr('');
+      const all: Account[] = [];
+      for (let p = 0; p < MAX_PAGES; p++) {
+        const { data, error } = await supabase!.rpc('admin_accounts', { q: '', p_offset: p * PAGE, p_limit: PAGE });
+        if (!live) return;
+        if (error) { setErr(adminError(error)); return; }
+        const got = (data || []) as Account[];
+        all.push(...got);
+        const total = Number(got[0]?.total ?? all.length);
+        if (got.length < PAGE || all.length >= total) { setPartial(false); break; }
+        if (p === MAX_PAGES - 1) setPartial(true);
+      }
+      setRows(all);
+    })();
+    return () => { live = false; };
   }, [tick]);
-  const page = async (s: string, offset: number) => {
-    setBusy(true);
-    const { data, error } = await supabase!.rpc('admin_accounts', { q: s, p_offset: offset, p_limit: PAGE });
-    setBusy(false);
-    if (error) { setErr(adminError(error)); return; }
-    const got = (data || []) as Account[];
-    setErr(''); setTotal(Number(got[0]?.total ?? (offset ? total : 0)));
-    setRows(rs => (offset ? [...(rs || []), ...got] : got));
-  };
-  /* порожній рядок — одразу всі; пишеш — фільтр з паузою 300 мс */
-  useEffect(() => {
-    const s = q.trim();
-    const t = setTimeout(() => { page(s, 0); }, s ? 300 : 0);
-    return () => clearTimeout(t);
-  }, [q, tick]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const s = q.trim();
+  const shown = useMemo(() => (rows ?? []).filter(a => (role === 'all' || a.role === role)
+    && (!inApp || (!!a.last_seen && Date.now() - new Date(a.last_seen).getTime() < 7 * DAY))), [rows, role, inApp]);
+  const me = session?.user.id;
+  const cols: Col<Account>[] = [
+    { key: 'who', label: 'Гравець', sort: (a, b) => (a.nick || a.name).localeCompare(b.nick || b.name, 'uk'), render: a => (
+      <Link className="ax-who" to={'?tab=player&id=' + a.id}>
+        {a.avatar_url ? <img src={a.avatar_url} alt="" width={32} height={32} loading="lazy" /> : <span className="ax-ava" aria-hidden="true">{((a.nick || a.name)[0] || '?').toUpperCase()}</span>}
+        <span><b>{a.nick || a.name || 'без ніку'}{a.id === me && <span className="muted"> (ти)</span>}</b><small className="muted">{a.nick ? 'Discord: ' + (a.name || '—') : 'ніку в Q-Hub ще немає'}</small></span>
+      </Link>) },
+    { key: 'role', label: 'Роль', sort: (a, b) => (RANK[a.role] ?? 0) - (RANK[b.role] ?? 0), render: a => <span className={'ax-badge ' + roleTone(a.role)}>{ROLE_NAMES[a.role] || a.role}</span> },
+    { key: 'chars', label: 'Персонажі', num: true, hide: 'phone', sort: (a, b) => a.characters.length - b.characters.length,
+      render: a => a.characters.length ? <span title={a.characters.map(c => c.name).join(', ')}>{a.characters.length}</span> : <span className="muted">—</span> },
+    { key: 'app', label: 'У програмі', hide: 'phone', sort: (a, b) => (a.last_seen ? Date.parse(a.last_seen) : 0) - (b.last_seen ? Date.parse(b.last_seen) : 0),
+      render: a => a.last_seen ? <span>{ago(a.last_seen)}<small className="muted"> {a.version ? 'v' + a.version : 'стара версія'}</small></span> : <span className="muted">ще не був</span> },
+    { key: 'since', label: 'На сайті з', num: true, hide: 'phone', sort: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at), render: a => day(a.created_at) },
+  ];
+  const n = (r: string) => (rows ?? []).filter(a => a.role === r).length;
+
   return (
-    <AdminSection title="Гравці й ролі" error={err} onRetry={() => setTick(t => t + 1)}
-      actions={rows && <span className="pill">{s ? `Знайдено: ${total}` : `Усього акаунтів: ${total}`}</span>}
-      hint="Усі, хто входив на сайт через Discord, — новіші першими. Особисті дані персонажів тут не показуються — лише хто це й яка роль.">
-      <label className="fld adm-search">Фільтр: нік чи Discord
-        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="наприклад, D_VYRX" autoFocus />
-      </label>
-      {busy && !rows && <p className="muted adm-loading">Вантажу…</p>}
-      {rows && !rows.length && !busy && <p className="adm-empty">{s ? `Нікого не знайдено за «${s}».` : 'Акаунтів ще немає.'}</p>}
-      {rows && rows.length > 0 && (
-        <ul className="adm-cards">
-          {rows.map(a => <AccountCard key={a.id} a={a} team={team} onTeam={t => setTeam(m => { if (!m) return m; const n = { ...m }; if (t) n[a.id] = t; else delete n[a.id]; return n; })} onRole={role => setRows(rs => rs!.map(x => (x.id === a.id ? { ...x, role } : x)))} />)}
-        </ul>
-      )}
-      {rows && rows.length < total && (
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => page(s, rows.length)}>
-          {busy ? 'Вантажу…' : `Показати ще (${rows.length} з ${total})`}
-        </button>
-      )}
+    <AdminSection title="Гравці й ролі" error={err} onRetry={() => setTick(t => t + 1)} loading={!rows && !err}
+      actions={rows && <span className="pill">Усього акаунтів: {rows.length}{partial ? '+' : ''}</span>}
+      hint="Усі, хто входив на сайт через Discord. Натисни рядок — відкриється профіль гравця з роллю, внесками й сповіщенням.">
+      {rows && (
+        <DataTable label="Гравці" rows={shown} cols={cols} rowKey={a => a.id} rowLink={a => '?tab=player&id=' + a.id}
+          text={a => [a.nick, a.name, ...a.characters.map(c => c.name + ' ' + (c.static_id ?? ''))].join(' ')}
+          placeholder="Нік, Discord, персонаж чи статік" initialQuery={params.get('q') ?? ''} sort={{ key: 'since', dir: 'desc' }}
+          empty={role !== 'all' || inApp ? 'За цими фільтрами нікого.' : 'Акаунтів ще немає.'}
+          filters={<>
+            <label className="ax-dt-f">Роль
+              <select value={role} onChange={e => setRole(e.target.value)}>
+                <option value="all">усі ({rows.length})</option>
+                {ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r]} ({n(r)})</option>)}
+              </select>
+            </label>
+            <label className="mcheck ax-dt-c"><input type="checkbox" checked={inApp} onChange={e => setInApp(e.target.checked)} /> У програмі за 7 днів</label>
+          </>} />)}
+      {partial && <p className="muted">Показано перші {PAGE * MAX_PAGES} акаунтів — решту знайдеш пошуком у профілі через «Перейти…».</p>}
     </AdminSection>
   );
 }
 
-function AccountCard({ a, team, onTeam, onRole }: { a: Account; team: Team | null; onTeam: (t: { title: string; sort: number } | null) => void; onRole: (role: string) => void }) {
-  const { session } = useAuth();
+/* роль гравця: вибір і підтвердження; база не дасть зняти свою admin і останнього admin */
+export function RoleForm({ a, onRole }: { a: Pick<Account, 'id' | 'nick' | 'name' | 'role'>; onRole: (role: string) => void }) {
   const [role, setRole] = useState(a.role);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setRole(a.role); }, [a.role]);
   const who = a.nick || a.name;
-  const me = session?.user.id === a.id;
-
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (role === a.role) return;
@@ -84,35 +112,20 @@ function AccountCard({ a, team, onTeam, onRole }: { a: Account; team: Team | nul
     setMsg('Роль змінено.'); onRole(role);
   }
   return (
-    <li className="adm-card">
-      <div className="adm-who">
-        {a.avatar_url ? <img src={a.avatar_url} alt="" width={40} height={40} /> : <span className="adm-ava" aria-hidden="true">{(who[0] || '?').toUpperCase()}</span>}
-        <div>
-          <b>{who}{me && <span className="muted"> · це ти</span>}</b>
-          <span className="muted">Discord: {a.name || '—'} · з {day(a.created_at)}</span>
-          <span className="muted">У програмі: {a.last_seen ? `${when(a.last_seen)}${a.version ? ' · v' + a.version : ' · стара версія'}` : 'ще не був'}</span>
-        </div>
-        <span className={'pill' + (a.role === 'admin' ? ' warn' : a.role === 'user' ? '' : ' good')}>{ROLE_NAMES[a.role] || a.role}</span>
-      </div>
-      {a.characters.length > 0
-        ? <ul className="adm-chars">{a.characters.map(c => <li key={c.name}>{c.name}{c.static_id ? <span className="mono muted"> #{c.static_id}</span> : <span className="muted"> · без статіку</span>}</li>)}</ul>
-        : <p className="muted">Персонажів ще немає.</p>}
-      <form className="adm-form-row" onSubmit={save}>
-        <label className="fld">Роль
-          <select value={role} onChange={e => setRole(e.target.value)} disabled={busy}>
-            {ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r]}</option>)}
-          </select>
-        </label>
-        <button className="btn acc sm" disabled={busy || role === a.role}>Видати роль</button>
-      </form>
+    <form className="adm-form-row" onSubmit={save}>
+      <label className="fld">Роль
+        <select value={role} onChange={e => setRole(e.target.value)} disabled={busy}>
+          {ROLES.map(r => <option key={r} value={r}>{ROLE_NAMES[r]}</option>)}
+        </select>
+      </label>
+      <button className="btn acc sm" disabled={busy || role === a.role}>Видати роль</button>
       {msg && <p className={msg === 'Роль змінено.' ? 'muted' : 'err'} role="status">{msg}</p>}
-      {team && <TeamForm id={a.id} nick={a.nick} cur={team[a.id] ?? null} onSaved={onTeam} />}
-    </li>
+    </form>
   );
 }
 
 /* «Команда Q-Hub» на головній (0064): у команді чи ні, підпис ролі, порядок. Персонажів людина відкриває сама */
-function TeamForm({ id, nick, cur, onSaved }: { id: string; nick: string | null; cur: { title: string; sort: number } | null; onSaved: (t: { title: string; sort: number } | null) => void }) {
+export function TeamForm({ id, nick, cur, onSaved }: { id: string; nick: string | null; cur: { title: string; sort: number } | null; onSaved: (t: { title: string; sort: number } | null) => void }) {
   const [on, setOn] = useState(!!cur);
   const [title, setTitle] = useState(cur?.title ?? '');
   const [sort, setSort] = useState(String(cur?.sort ?? 100));
