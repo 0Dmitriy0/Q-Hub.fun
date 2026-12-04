@@ -102,9 +102,6 @@ export default function AdminShell({ base, area, groups, tab, badge, hint, actio
               </ul>
             </div>))}
         </nav>
-        <div className="ax-side-f">
-          <Link to="/" className="ax-link" title={narrow ? 'На сайт' : undefined}><Icon name="ext" size={18} /><span className="ax-l">На сайт</span></Link>
-        </div>
       </aside>
       {drawer && <button type="button" className="ax-scrim" aria-label="Закрити меню" tabIndex={-1} onClick={() => setDrawer(false)} />}
 
