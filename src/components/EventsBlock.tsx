@@ -124,7 +124,8 @@ function StaffActions({ table, id, onEdit, done }: { table: 'season_events' | 'p
 const dateOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const saveErr = (m: string) => (/row-level|permission/i.test(m) ? 'Додавати можуть лише адмін і редактори.' : 'Не вдалося зберегти: ' + m);
 
-function PromoForm({ row, done }: { row: Partial<Promo>; done: () => void }) {
+/* експорт — і для календаря івентів в адмінці (AdminCalendar, 2026-12) */
+export function PromoForm({ row, done }: { row: Partial<Promo>; done: () => void }) {
   const [f, setF] = useState({ code: row.code || '', reward: row.reward || '', playtime: row.playtime_hours == null ? '' : String(row.playtime_hours), starts_on: row.starts_on || '', ends_on: row.ends_on || '', note: row.note || '' });
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF(x => ({ ...x, [k]: e.target.value }));

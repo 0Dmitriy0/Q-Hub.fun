@@ -18,6 +18,9 @@ import AdminWiki from '../components/admin/AdminWiki';
 import AdminStats from '../components/admin/AdminStats';
 import AdminNotifications from '../components/admin/AdminNotifications';
 import AdminGlossary from '../components/admin/AdminGlossary';
+import AdminCalendar from '../components/admin/AdminCalendar';
+import AdminPrices from '../components/admin/AdminPrices';
+import AdminPlayer from '../components/admin/AdminPlayer';
 import PanelHome from '../components/panel/PanelHome';
 import ReviewQueue from '../components/panel/ReviewQueue';
 import MyDecisions from '../components/panel/MyDecisions';
@@ -28,7 +31,7 @@ import './admin.css';
    - /admin — «Адмінка» (лише admin): усе, зокрема розбір довідника й джерела правил, в одній оболонці;
    - /panel — «Модерація» (модератор) чи «Мої інструменти» (редактор): та сама оболонка, лише їхні розділи.
    Вкладка — у ?tab=, тож посилання й «Назад» працюють. Це лише показ: кожне читання й дію перевіряє база (конституція II) */
-type Tab = 'overview' | 'review' | 'decisions' | 'hidden' | 'glossary' | 'queues' | 'news' | 'accounts' | 'stats' | 'notices' | 'app' | 'shots' | 'discord' | 'links' | 'rules';
+type Tab = 'overview' | 'review' | 'decisions' | 'hidden' | 'glossary' | 'queues' | 'news' | 'calendar' | 'prices' | 'accounts' | 'player' | 'stats' | 'notices' | 'app' | 'shots' | 'discord' | 'links' | 'rules';
 /* глосарій RP-термінів (specs/093) — у модерації: правлять admin і moderator (конституція 1.4.0). words — інші слова для «Перейти…» */
 const MODERATION: AdminNavGroup = { title: 'Модерація', items: [
   { key: 'review', label: 'Розбір пропозицій', icon: 'tag', words: 'довідник пропозиції роботи транспорт' },
@@ -37,12 +40,16 @@ const MODERATION: AdminNavGroup = { title: 'Модерація', items: [
   { key: 'glossary', label: 'Глосарій', icon: 'book', words: 'терміни словник' },
 ] };
 const OVERVIEW: AdminNavGroup = { title: '', items: [{ key: 'overview', label: 'Огляд', icon: 'home', words: 'головна дашборд' }] };
+/* календар івентів (2026-12) — і в модерації: івенти й промокоди правлять admin, редактори й модератори */
+const CALENDAR = { key: 'calendar', label: 'Календар івентів', icon: 'cal', words: 'івенти промокоди батл пас розклад' };
 const ADMIN_GROUPS: AdminNavGroup[] = [
   OVERVIEW,
   MODERATION,
   { title: 'Щодня', items: [
     { key: 'queues', label: 'Черги програми', icon: 'layers', words: 'невідомі товари ліміти ціни підтвердження' },
     { key: 'news', label: 'Новини', icon: 'edit', words: 'discord чернетки' },
+    CALENDAR,
+    { key: 'prices', label: 'Ціни скупників', icon: 'buyer', words: 'скупник товари застарілі таблиця' },
   ] },
   { title: 'Люди', items: [
     { key: 'accounts', label: 'Гравці й ролі', icon: 'user', words: 'акаунти модератори редактори' },
@@ -65,10 +72,12 @@ export default function Admin({ mode = 'admin' }: { mode?: 'admin' | 'team' }) {
   const [params] = useSearchParams();
   const isAdmin = role === 'admin';
   const canReview = role === 'admin' || role === 'moderator';
-  const groups: AdminNavGroup[] = mode === 'admin' ? ADMIN_GROUPS : [OVERVIEW, ...(canReview ? [MODERATION] : [])];
+  const groups: AdminNavGroup[] = mode === 'admin' ? ADMIN_GROUPS : [OVERVIEW, ...(canReview ? [MODERATION] : []), { title: 'Інструменти', items: [CALENDAR] }];
   const raw = params.get('tab') || '';
   const want = (ALIAS[raw] || raw) as Tab;
-  const tab = (groups.flatMap(g => g.items).find(i => i.key === want)?.key || 'overview') as Tab;
+  /* профіль гравця — без пункту в меню, з таблиці «Гравці й ролі» (?tab=player&id=…) */
+  const playerId = params.get('id') || '';
+  const tab = (mode === 'admin' && want === 'player' && playerId ? 'player' : groups.flatMap(g => g.items).find(i => i.key === want)?.key || 'overview') as Tab;
 
   const [counts, setCounts] = useState<AdminCounts | null>(null);
   const [tick, setTick] = useState(0);   // «Оновити» на огляді — і лічильники, і графіки
@@ -111,7 +120,10 @@ export default function Admin({ mode = 'admin' }: { mode?: 'admin' | 'team' }) {
     glossary: <AdminGlossary />,
     queues: <AdminQueues onChange={loadCounts} />,
     news: <AdminNews />,
+    calendar: <AdminCalendar />,
+    prices: <AdminPrices />,
     accounts: <><AdminAccounts /><WikiAuthors /></>,
+    player: <AdminPlayer key={playerId} id={playerId} />,
     stats: <AdminStats />,
     notices: <AdminNotifications />,
     app: <AdminAppState />,
@@ -123,6 +135,7 @@ export default function Admin({ mode = 'admin' }: { mode?: 'admin' | 'team' }) {
 
   return (
     <AdminShell base={mode === 'admin' ? '/admin' : '/panel'} area={area} groups={groups} tab={tab} badge={badge} hint={hint}
+      sub={tab === 'player' ? { label: 'Профіль гравця', of: 'accounts' } : undefined}
       actions={tab === 'overview' && mode === 'admin' ? <button type="button" className="btn ghost sm" onClick={() => { loadCounts(); setTick(t => t + 1); }}>Оновити</button> : undefined}>
       <div className="ax-view">{views[tab]}</div>
     </AdminShell>

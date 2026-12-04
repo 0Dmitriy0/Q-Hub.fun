@@ -20,15 +20,19 @@ const ROLE: Record<string, string> = { admin: 'Адміністратор', mode
 const wide = () => matchMedia('(min-width: 1024px)').matches;
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-export default function AdminShell({ base, area, groups, tab, badge, hint, actions, children }: {
+export default function AdminShell({ base, area, groups, tab, sub, badge, hint, actions, children }: {
   base: '/admin' | '/panel'; area: string; groups: AdminNavGroup[]; tab: string; badge: (k: string) => number;
+  /* сторінка без пункту в меню (профіль гравця): своя назва, а в меню й шляху — розділ, з якого вона відкрита */
+  sub?: { label: string; of: string };
   hint?: string; actions?: ReactNode; children: ReactNode;
 }) {
   const { role } = useAuth();
   const { pathname, search } = useLocation();
   const href = (k: string) => k === 'overview' ? base : `${base}?tab=${k}`;
-  const group = groups.find(g => g.items.some(i => i.key === tab));
-  const item = group?.items.find(i => i.key === tab);
+  const active = sub?.of ?? tab;
+  const group = groups.find(g => g.items.some(i => i.key === active));
+  const item = group?.items.find(i => i.key === active);
+  const title = sub?.label ?? item?.label ?? 'Огляд';
 
   /* ПК: меню широке чи лише іконки — запам'ятовується; телефон: шухляда відкрита чи ні */
   const [narrow, setNarrow] = useState(() => { try { return localStorage.getItem(NARROW) === '1'; } catch { return false; } });
@@ -90,7 +94,7 @@ export default function AdminShell({ base, area, groups, tab, badge, hint, actio
               {g.title && <p className="ax-group-t" id={'ax-g' + gi}>{g.title}</p>}
               <ul aria-labelledby={g.title ? 'ax-g' + gi : undefined}>
                 {g.items.map(i => {
-                  const n = badge(i.key), on = tab === i.key;
+                  const n = badge(i.key), on = active === i.key;
                   return (
                     <li key={i.key}>
                       <Link to={href(i.key)} className={'ax-link' + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} title={narrow ? i.label : undefined}>
@@ -126,17 +130,18 @@ export default function AdminShell({ base, area, groups, tab, badge, hint, actio
             <div className="ax-page-t">
               <nav className="ax-crumbs" aria-label="Шлях">
                 <ol>
-                  <li>{tab === 'overview' ? area : <Link to={base}>{area}</Link>}</li>
+                  <li>{active === 'overview' && !sub ? area : <Link to={base}>{area}</Link>}</li>
                   {group?.title && <li>{group.title}</li>}
-                  {tab !== 'overview' && item && <li aria-current="page">{item.label}</li>}
+                  {sub && item && <li><Link to={href(item.key)}>{item.label}</Link></li>}
+                  {(sub || active !== 'overview') && <li aria-current="page">{title}</li>}
                 </ol>
               </nav>
-              <h1>{item?.label ?? 'Огляд'}</h1>
+              <h1>{title}</h1>
               {hint && <p className="muted">{hint}</p>}
             </div>
             {actions && <div className="ax-page-act">{actions}</div>}
           </div>
-          <AdminPage.Provider value={item?.label ?? 'Огляд'}>{children}</AdminPage.Provider>
+          <AdminPage.Provider value={title}>{children}</AdminPage.Provider>
         </main>
       </div>
       <Jump open={jump} onClose={() => setJump(false)} entries={entries} base={base} canFind={role === 'admin'} />

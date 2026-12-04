@@ -37,7 +37,8 @@ async function fakeAdmin(ctx) {
   await ctx.route('https://api.github.com/repos/0Dmitriy0/Q-Hub.fun/releases/tags/desktop-latest', r => r.fulfill({ json: { assets: [{ name: 'Q-Hub-Setup-0.6.3.exe' }] } }));
   await ctx.route(`${SB}/rest/v1/**`, r => {
     const req = r.request(), url = req.url(), m = req.method();
-    const fx = ADMIN_FIXTURES(url, m);
+    let body = null; try { body = req.postDataJSON(); } catch { /* не JSON */ }
+    const fx = ADMIN_FIXTURES(url, m, body);
     if (fx) return r.fulfill(fx);
     if (m === 'GET' && /\/rest\/v1\/profiles\?/.test(url) && /select=role/.test(url)) {
       const row = { role: 'admin', nick: 'Превʼю', nick_changed_at: null };
@@ -63,8 +64,43 @@ function fakeEvents() {
   return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 const NICKS = ['D_VYRX', 'Roksa_Core', 'Lera_Sun', 'Max_Brovko', 'Taras_Hutsul', 'Ira_Vova', 'Oleh_Night', 'Nastia_Q'];
-function ADMIN_FIXTURES(url, m) {
+/* 137 вигаданих акаунтів — щоб у таблиці гравців були сторінки, фільтри й сортування; id детерміновані (профіль: …0101) */
+const FIRST = ['Dmytro', 'Roksa', 'Lera', 'Max', 'Taras', 'Ira', 'Oleh', 'Nastia', 'Bohdan', 'Sofia', 'Andrii', 'Yulia', 'Vlad', 'Kira', 'Petro', 'Mila'];
+const LAST = ['Core', 'Sun', 'Brovko', 'Hutsul', 'Night', 'Kvit', 'Lys', 'Dub', 'Frost', 'Volk'];
+const ACCOUNTS = (() => {
+  const DAY = 864e5, out = [];
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 137; i++) {
+    const nick = i === 0 ? 'D_VYRX' : `${FIRST[i % FIRST.length]}_${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
+    const role = i === 0 ? 'admin' : i < 3 ? 'moderator' : i < 6 ? 'editor' : 'user';
+    const chars = Array.from({ length: Math.floor(rnd() * 3.4) }, (_, k) => ({ name: `${FIRST[(i + k * 3) % FIRST.length]}_${LAST[(i + k) % LAST.length]}`, static_id: rnd() < .8 ? 100000 + Math.floor(rnd() * 90000) : null }));
+    out.push({ id: `00000000-0000-4000-8000-${String(100 + i).padStart(12, '0')}`, nick: rnd() < .93 ? nick : null, name: nick.toLowerCase().replace('_', '.'), avatar_url: null, role,
+      created_at: new Date(Date.now() - (i * 0.43 + rnd()) * DAY).toISOString(),
+      last_seen: rnd() < .45 ? new Date(Date.now() - rnd() * 9 * DAY).toISOString() : null, version: rnd() < .8 ? '0.6.3' : '0.6.2', characters: chars });
+  }
+  return out;
+})();
+function ADMIN_FIXTURES(url, m, body) {
   const path = url.replace(/^.*\/rest\/v1\//, '');
+  const u = decodeURIComponent(url);
+  if (m === 'POST' && path.startsWith('rpc/admin_accounts')) {
+    const q = String(body?.q || '').toLowerCase(), off = Number(body?.p_offset || 0), lim = Number(body?.p_limit || 50);
+    const all = ACCOUNTS.filter(a => !q || (a.nick || '').toLowerCase().includes(q) || a.name.includes(q));
+    return json(all.slice(off, off + lim).map(a => ({ ...a, total: all.length })));
+  }
+  const byId = /[?&]id=eq\.([0-9a-f-]+)/.exec(u)?.[1];
+  if (m === 'GET' && path.startsWith('profiles') && byId && !/select=role/.test(u)) {
+    const a = ACCOUNTS.find(x => x.id === byId);
+    return json(a ? [{ id: a.id, nick: a.nick, name: a.name, avatar_url: null, role: a.role, created_at: a.created_at }] : []);
+  }
+  if (m === 'POST' && path.startsWith('rpc/activity_user_events')) {
+    const titles = { prices: ['Кавун — 1 013 $', 'Гриби лисички — 412 $', 'Риба окунь — 96 $'], marks: ['Мітка «Скупник риби»', 'Мітка «Гриби біля озера»'], guides: ['Гайд «Як почати рибалити»'] };
+    return json(fakeEvents().slice(-19).reverse().map((e, i) => ({ event_id: 5000 - i, category: e.category, entity_id: String(i), title: titles[e.category][i % titles[e.category].length],
+      link: e.category === 'prices' ? '/tsiny' : null, created_at: e.created_at, status: e.status, counted: e.status === 'counted' && i % 7 !== 3, reason: null, exclusion_id: null, exclusion_reason: null, excluded_by: null, excluded_at: null })));
+  }
+  if (m === 'GET' && path.startsWith('wiki_proposals') && /author=eq\./.test(u)) return json([...Array(6)].map((_, i) => ({ status: ['accepted', 'accepted', 'accepted_edited', 'rejected', 'pending', 'accepted'][i] })));
+  if (m === 'GET' && path.startsWith('wiki_bans')) return json([]);
   if (m === 'POST' && path.startsWith('rpc/admin_queue_counts')) return json({ unknown: 2, limits: 1, pending: 3, drafts: 4 });
   if (m === 'POST' && path.startsWith('rpc/admin_app_stats')) return json({ online_3m: 14, online_24h: 96, versions: [{ version: '0.6.3', n: 38 }, { version: '0.6.2', n: 9 }, { version: null, n: 2 }], ai: { requests: 128, users: 17, capped: 1, limit: 30 }, downloads: { n: 2140, since: '2026-10-01T00:00:00Z' } });
   if (m === 'HEAD' && path.startsWith('wiki_proposals')) return count(5);

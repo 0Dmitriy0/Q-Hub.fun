@@ -47,7 +47,8 @@ const P: Record<string, string> = {
   side: 'M4 4h16v16H4zM10 4v16',
   logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   up: 'M12 19V5M6 11l6-6 6 6',
-  down: 'M12 5v14M6 13l6 6 6-6'
+  down: 'M12 5v14M6 13l6 6 6-6',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'
 };
 
 export type IconName = keyof typeof P;
