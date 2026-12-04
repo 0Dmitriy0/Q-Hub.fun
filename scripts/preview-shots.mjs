@@ -63,6 +63,11 @@ function fakeEvents() {
   }
   return out.sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
+/* день поточного місяця за Києвом (n > днів у місяці — переходить у наступний) як 'РРРР-ММ-ДД' */
+function monthDay(n) {
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Kyiv' }));
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), n)).toISOString().slice(0, 10);
+}
 const NICKS = ['D_VYRX', 'Roksa_Core', 'Lera_Sun', 'Max_Brovko', 'Taras_Hutsul', 'Ira_Vova', 'Oleh_Night', 'Nastia_Q'];
 /* 137 вигаданих акаунтів — щоб у таблиці гравців були сторінки, фільтри й сортування; id детерміновані (профіль: …0101) */
 const FIRST = ['Dmytro', 'Roksa', 'Lera', 'Max', 'Taras', 'Ira', 'Oleh', 'Nastia', 'Bohdan', 'Sofia', 'Andrii', 'Yulia', 'Vlad', 'Kira', 'Petro', 'Mila'];
@@ -101,6 +106,15 @@ function ADMIN_FIXTURES(url, m, body) {
   }
   if (m === 'GET' && path.startsWith('wiki_proposals') && /author=eq\./.test(u)) return json([...Array(6)].map((_, i) => ({ status: ['accepted', 'accepted', 'accepted_edited', 'rejected', 'pending', 'accepted'][i] })));
   if (m === 'GET' && path.startsWith('wiki_bans')) return json([]);
+  /* календар: івенти, батл пас і промокоди в поточному місяці — смуги через тижні й доріжки, що перекриваються */
+  if (m === 'GET' && path.startsWith('season_events')) {
+    const ev = (id, title, kind, a, z) => ({ id, title, kind, starts_on: monthDay(a), ends_on: monthDay(z), description: '', link: '', slug: 'fx-' + id, image_url: '', body: '', prev_id: null });
+    return json([ev(901, 'Зимовий фестиваль', 'event', 1, 14), ev(902, 'Зимовий батл пас', 'battlepass', 5, 40), ev(903, 'Сніговий бій', 'event', 8, 9), ev(904, 'Новорічна гонка', 'event', 24, 26)]);
+  }
+  if (m === 'GET' && path.startsWith('promo_codes')) {
+    const pr = (id, code, a, z) => ({ id, code, reward: '50 000 $', playtime_hours: null, starts_on: monthDay(a), ends_on: monthDay(z), note: '' });
+    return json([pr(951, 'WINTER26', 10, 12), pr(952, 'SANTA', 24, 31)]);
+  }
   if (m === 'POST' && path.startsWith('rpc/admin_queue_counts')) return json({ unknown: 2, limits: 1, pending: 3, drafts: 4 });
   if (m === 'POST' && path.startsWith('rpc/admin_app_stats')) return json({ online_3m: 14, online_24h: 96, versions: [{ version: '0.6.3', n: 38 }, { version: '0.6.2', n: 9 }, { version: null, n: 2 }], ai: { requests: 128, users: 17, capped: 1, limit: 30 }, downloads: { n: 2140, since: '2026-10-01T00:00:00Z' } });
   if (m === 'HEAD' && path.startsWith('wiki_proposals')) return count(5);
@@ -145,6 +159,9 @@ for (const { t, admin } of runs) for (const theme of themes) for (const [vk, v] 
     /* стан після дії: #drawer — відкрити меню адмінки (на телефоні — шухляда, на ПК — згорнути), #jump — «Перейти…» (Ctrl+K) */
     if (r.endsWith('#drawer')) { await pg.locator('.ax-menu-m:visible, .ax-menu-d:visible').first().click().catch(() => {}); await pg.waitForTimeout(600); }
     if (r.endsWith('#jump')) { await pg.keyboard.press('Control+K').catch(() => {}); await pg.keyboard.type('гра').catch(() => {}); await pg.waitForTimeout(600); }
+    /* #click:<селектор> — натиснути перший такий елемент і зняти, що відкрилось */
+    const click = /#click:(.+)$/.exec(r)?.[1];
+    if (click) { await pg.locator(decodeURIComponent(click)).first().click().catch(() => {}); await pg.waitForTimeout(800); }
     const h = await pg.evaluate(() => document.documentElement.scrollHeight).catch(() => v.viewport.height);
     /* що вилазить за правий край екрана (крім вмісту прокручуваних смуг — вкладок, чипів): body обрізає, тож scrollWidth не скаже */
     const over = await pg.evaluate(() => {

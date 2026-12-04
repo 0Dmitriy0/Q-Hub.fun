@@ -63,7 +63,7 @@ export default function AdminAccounts() {
         <span><b>{a.nick || a.name || 'без ніку'}{a.id === me && <span className="muted"> (ти)</span>}</b><small className="muted">{a.nick ? 'Discord: ' + (a.name || '—') : 'ніку в Q-Hub ще немає'}</small></span>
       </Link>) },
     { key: 'role', label: 'Роль', sort: (a, b) => (RANK[a.role] ?? 0) - (RANK[b.role] ?? 0), render: a => <span className={'ax-badge ' + roleTone(a.role)}>{ROLE_NAMES[a.role] || a.role}</span> },
-    { key: 'chars', label: 'Персонажі', num: true, sort: (a, b) => a.characters.length - b.characters.length,
+    { key: 'chars', label: 'Персонажі', num: true, hide: 'phone', sort: (a, b) => a.characters.length - b.characters.length,
       render: a => a.characters.length ? <span title={a.characters.map(c => c.name).join(', ')}>{a.characters.length}</span> : <span className="muted">—</span> },
     { key: 'app', label: 'У програмі', hide: 'phone', sort: (a, b) => (a.last_seen ? Date.parse(a.last_seen) : 0) - (b.last_seen ? Date.parse(b.last_seen) : 0),
       render: a => a.last_seen ? <span>{ago(a.last_seen)}<small className="muted"> {a.version ? 'v' + a.version : 'стара версія'}</small></span> : <span className="muted">ще не був</span> },

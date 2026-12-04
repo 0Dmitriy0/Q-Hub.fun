@@ -19,6 +19,8 @@ type Row = {
   items: { id: number; name: string; unit: string | null; image_url: string | null } | null;
 };
 type Line = Row & { buyer: Buyer | undefined; pos: number | null; state: 'fresh' | 'stale' | 'none' | 'fixed' };
+/* для сортування «Оновлено»: без ціни — найстаріші, фіксовані — найновіші (їх не оновлюють за задумом) */
+const age = (l: Line) => (l.state === 'fixed' ? Number.MAX_SAFE_INTEGER : l.price_at ? Date.parse(l.price_at) : 0);
 const STATE: Record<Line['state'], [string, string]> = { fresh: ['свіжа', 'good'], stale: ['застаріла', 'warn'], none: ['ціни немає', 'bad'], fixed: ['фіксована', ''] };
 
 export default function AdminPrices() {
@@ -62,7 +64,7 @@ export default function AdminPrices() {
       render: l => l.price != null ? <span>{money(l.price)}{l.items?.unit && <small className="muted"> / {l.items.unit}</small>}</span> : <span className="muted">—</span> },
     { key: 'pos', label: 'Від мін. до макс.', sort: (a, b) => (a.pos ?? -1) - (b.pos ?? -1), hide: 'phone', render: l => l.pos == null ? <span className="muted">меж немає</span> : (
       <span className="ax-pos" title={`${money(l.min_price!)} – ${money(l.max_price!)}`}><span className="ax-meter" aria-hidden="true"><i style={{ width: l.pos + '%' }} /></span>{l.pos}%</span>) },
-    { key: 'at', label: 'Оновлено', num: true, sort: (a, b) => (a.price_at ? Date.parse(a.price_at) : 0) - (b.price_at ? Date.parse(b.price_at) : 0),
+    { key: 'at', label: 'Оновлено', num: true, hide: 'phone', sort: (a, b) => age(a) - age(b),
       render: l => l.price_at ? <time dateTime={l.price_at} title={new Date(l.price_at).toLocaleString('uk-UA')}>{ago(l.price_at)}</time> : <span className="muted">ніколи</span> },
     { key: 'state', label: 'Стан', sort: (a, b) => a.state.localeCompare(b.state), render: l => <span className={'ax-badge ' + STATE[l.state][1]}>{STATE[l.state][0]}</span> },
   ];

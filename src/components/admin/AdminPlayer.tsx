@@ -112,11 +112,11 @@ export default function AdminPlayer({ id }: { id: string }) {
           {evs === null ? <div className="sk" role="status" aria-label="Завантажую">{[0, 1, 2].map(i => <span key={i} className="sk-row"><i /><span><i /><i /></span><i /></span>)}</div>
             : evErr ? <p className="err">{evErr}</p> : (
               <>
-                <ul className="ax-mini">
+                <ul className="ax-stats">
                   <li><span className="ax-cat"><i className="ax-key s-prices" aria-hidden="true" />Ціни</span><b>{sum('prices')}</b></li>
                   <li><span className="ax-cat"><i className="ax-key s-marks" aria-hidden="true" />Мітки</span><b>{sum('marks')}</b></li>
                   <li><span className="ax-cat"><i className="ax-key s-guides" aria-hidden="true" />Гайди</span><b>{sum('guides')}</b></li>
-                  <li><span>Зараховано в конкурс</span><b>{counted}</b></li>
+                  <li><span>У конкурсі</span><b>{counted}</b></li>
                 </ul>
                 {evs.length === 0 ? <p className="adm-empty">За цей час внесків не було.</p> : (
                   <div className="ax-tscroll">
